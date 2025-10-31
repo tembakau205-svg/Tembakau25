@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KASIR PRO-FULL SYNC by BAIM DIMENSI</title>
+<style>
+body {margin:0;font-family:Poppins,sans-serif;background:#f8f7fb;color:#333;display:flex;height:100vh;overflow:hidden;}
+.sidebar {width:160px;background:linear-gradient(180deg,#7b2ff7,#f107a3);color:white;display:flex;flex-direction:column;padding:10px;}
+.sidebar h2{text-align:center;font-size:16px;margin-bottom:20px;line-height:1.3em;}
+.sidebar button{background:transparent;border:none;color:white;padding:8px;text-align:left;border-radius:8px;margin-bottom:5px;cursor:pointer;transition:.3s;font-size:13px;}
+.sidebar button:hover,.sidebar button.active{background:rgba(255,255,255,0.2);}
+.main{flex:1;padding:20px;overflow-y:auto;}
+.card{background:white;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1);margin-bottom:20px;}
+input,select,button{padding:6px 8px;border-radius:5px;border:1px solid #ccc;margin:5px 0;font-size:13px;}
+button.action{background:#7b2ff7;color:white;border:none;cursor:pointer;}
+button.action:hover{background:#5d1ecf;}
+table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px;}
+th,td{border:1px solid #ddd;padding:4px 6px;text-align:center;line-height:1.2em;}
+th{background:#7b2ff7;color:white;font-weight:600;height:26px;}
+.logout{background:rgba(255,255,255,0.2);}
+.hidden{display:none;}
+#tabelLaporan{margin-bottom:20px;}
+#laporan button.action{margin-bottom:10px;}
+#cariBarangTransaksi{width:200px;padding:6px 8px;margin-bottom:8px;border:1px solid #ccc;border-radius:6px;font-size:13px;}
+#pilihBulanLaporan{margin-bottom:8px;padding:6px;font-size:13px;}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+<h2>TOKO<br>TEMBAKAU 25</h2>
+<button onclick="showPage('dashboard')" class="active">🏠 Dashboard</button>
+<button onclick="showPage('barang')">📦 Barang</button>
+<button onclick="showPage('transaksi')">💰 Transaksi</button>
+<button onclick="showPage('riwayat')">🧾 Riwayat</button>
+<button onclick="showPage('laporan')">📊 Laporan</button>
+<button onclick="showPage('reject')">🚫 Barang Reject</button>
+<button onclick="logout()" class="logout">🚪 Logout</button>
+</div>
+
+<div class="main">
+<div id="loginPage" class="card">
+<h2>Login Kasir</h2>
+<input id="username" placeholder="Username"><br>
+<input id="password" type="password" placeholder="Password"><br>
+<button class="action" onclick="login()">Masuk</button>
+</div>
+
+<div id="appContent" class="hidden">
+<!-- Dashboard -->
+<div id="dashboard" class="card">
+  <h2>SELAMAT DATANG DI KASIR TOKO TEMBAKAU 25</h2>
+  <p>Dengan Sistem kasir Dinamis.</p>
+  <button class="action" onclick="loadFromSheet()">🔄 Ambil Data dari Sheet</button>
+</div>
+<p id="statusSync" style="color:gray;font-size:13px;margin-top:8px;"></p>
+
+<!-- Barang -->
+<div id="barang" class="card hidden">
+<h3>Data Barang</h3>
+<input id="namaBarang" placeholder="Nama Barang">
+<input id="hargaBeli" type="number" placeholder="Harga Beli">
+<input id="hargaJual" type="number" placeholder="Harga Jual">
+<input id="stokBarang" type="number" placeholder="Stok">
+<button class="action" onclick="tambahBarang()">Tambah</button>
+<input id="cariBarang" placeholder="Cari barang...">
+<button onclick="filterBarangWithButton()">Cari</button>
+<table id="tabelBarang">
+<thead><tr><th>Nama</th><th>Harga Beli</th><th>Harga Jual</th><th>Stok</th><th>Aksi</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+
+<!-- Transaksi -->
+<div id="transaksi" class="card hidden">
+<h3>Transaksi</h3>
+<input id="cariBarangTransaksi" placeholder="Cari nama barang..." oninput="filterDropdown()">
+<select id="pilihBarang"></select>
+<input id="jumlahBeli" type="number" placeholder="Jumlah">
+<button class="action" onclick="tambahKeranjang()">Tambah ke Keranjang</button>
+<table id="tabelKeranjang">
+<thead><tr><th>Barang</th><th>Jumlah</th><th>Total</th><th>Aksi</th></tr></thead>
+<tbody></tbody>
+</table>
+<p><b>Total:</b> <span id="totalBayar">Rp 0</span></p>
+<input id="bayar" type="number" placeholder="Jumlah Bayar" oninput="hitungKembalian()">
+<p><b>Kembalian:</b> <span id="kembalian">Rp 0</span></p>
+<button class="action" onclick="simpanTransaksi()">Simpan Transaksi</button>
+<button id="btnCetak" class="action hidden" onclick="cetakNota()">🖨️ Cetak Nota</button>
+</div>
+
+<!-- Riwayat -->
+<div id="riwayat" class="card hidden">
+<h3>Riwayat Transaksi</h3>
+<table id="tabelRiwayat">
+<thead><tr><th>Tanggal</th><th>Nama Barang</th><th>Jumlah</th><th>Total</th><th>Aksi</th></tr></thead>
+<tbody></tbody>
+</table>
+<button class="action" onclick="cetakRiwayat()">🖨️ Cetak Semua Riwayat</button>
+</div>
+
+<!-- Laporan -->
+<!-- Laporan -->
+<div id="laporan" class="card hidden">
+  <h3>Laporan Bulanan</h3>
+  <select id="pilihBulanLaporan" onchange="renderLaporan(this.value)"></select>
+  <button class="action" onclick="cetakLaporanBulanIni()">🖨️ Cetak Laporan Bulan Ini</button>
+  <div id="isiLaporan"></div>
+</div>
+
+<!-- Barang Reject -->
+<div id="reject" class="card hidden">
+  <h3>Barang Reject (Rusak)</h3>
+  <select id="pilihBarangReject"></select>
+  <input id="jumlahReject" type="number" placeholder="Jumlah Rusak">
+  <button class="action" onclick="tambahReject()">Tambah Reject</button>
+  <table id="tabelReject">
+    <thead>
+      <tr>
+        <th>Tanggal</th>
+        <th>Nama Barang</th>
+        <th>Harga</th>
+        <th>Jumlah Rusak</th>
+        <th>Total Kerugian</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button class="action" onclick="simpanReject()">Simpan ke Sheet</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbwy2SaeiqTt-W0WKtAxennfafDXxRkslSqcWwJHaXkdO17wltlDA9nwYgP6R0Gnhml1xQ/exec";
+
+let currentUser = null;
+let barangList = JSON.parse(localStorage.getItem('barangList')) || [];
+let riwayatList = JSON.parse(localStorage.getItem('riwayatList')) || [];
+let rejectList = JSON.parse(localStorage.getItem('rejectList')) || []; // 🟢 Tambahkan baris ini
+let keranjang = [];
+let notaTerakhir = "";
+
+// ===== Helper =====
+function safeNum(v){ const n = Number(v); return (typeof n === 'number' && isFinite(n)) ? n : 0; }
+function formatRupiah(n){ n = safeNum(n); return 'Rp ' + n.toLocaleString('id-ID'); }
+function kirimSheet(sheet, action, data){
+  fetch(SHEET_URL, {
+    method:"POST",
+    body: JSON.stringify({sheet, action, ...data})
+  })
+  .then(res=>res.text())
+  .then(txt=>console.log('sheet',sheet,action,txt))
+  .catch(e=>console.error('kirimSheet err',e));
+}
+function saveData(){ localStorage.setItem('barangList', JSON.stringify(barangList)); localStorage.setItem('riwayatList', JSON.stringify(riwayatList)); }
+
+// ===== Page Handling =====
+function showPage(page){
+  document.querySelectorAll('.sidebar button').forEach(btn=>btn.classList.remove('active'));
+  const btn = document.querySelector(`.sidebar button[onclick="showPage('${page}')"]`);
+  if(btn) btn.classList.add('active');
+  document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden'));
+  document.getElementById(page)?.classList.remove('hidden');
+  if(page==='barang') renderBarang();
+  if(page==='riwayat') renderRiwayat();
+  if(page==='laporan'){ populateMonthDropdown(); renderLaporan(); }
+  if(page==='transaksi') renderPilihBarang();
+}
+
+// ===== Login / Logout =====
+function login(){
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value.trim();
+  if((u==='admin'&&p==='admin123')||(u==='kasir'&&p==='kasir123')){
+    currentUser = u; localStorage.setItem('loggedInUser', u);
+    kirimSheet("User","add",{Username:u,Password:p,Role:(u==='admin'?'admin':'kasir')});
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('appContent').classList.remove('hidden');
+    archiveIfNeeded(); renderBarang(); renderPilihBarang();
+  } else alert('Login gagal');
+}
+function logout(){localStorage.removeItem('loggedInUser'); location.reload();}
+
+// ===== Barang =====
+function renderBarang(){
+  const tbody = document.querySelector('#tabelBarang tbody'); tbody.innerHTML='';
+  barangList.forEach((b,i)=>{
+    tbody.innerHTML+=`<tr>
+      <td>${b.nama}</td><td>${formatRupiah(b.hargaBeli)}</td><td>${formatRupiah(b.hargaJual)}</td><td>${safeNum(b.stok)}</td>
+      <td><button onclick="editBarang(${i})">Edit</button> <button onclick="hapusBarang(${i})">Hapus</button></td>
+    </tr>`;
+  });
+}
+function filterBarangWithButton() {
+  const input = document.getElementById('cariBarang').value.toLowerCase();
+  const tbody = document.querySelector('#tabelBarang tbody');
+  Array.from(tbody.getElementsByTagName('tr')).forEach(tr => {
+    const nama = tr.cells[0].textContent.toLowerCase();
+    tr.style.display = nama.includes(input) ? '' : 'none';
+  });
+}
+function renderPilihBarang(){
+  const sel = document.getElementById('pilihBarang'); sel.innerHTML='<option value="">Pilih Barang</option>';
+  barangList.forEach((b,i)=>sel.innerHTML+=`<option value="${i}">${b.nama}</option>`);
+}
+function tambahBarang(){
+  const n = document.getElementById('namaBarang').value.trim();
+  const hb = safeNum(document.getElementById('hargaBeli').value);
+  const hj = safeNum(document.getElementById('hargaJual').value);
+  const s = parseInt(document.getElementById('stokBarang').value);
+  if(!n || isNaN(s) || s<0) return alert('Lengkapi data!');
+  barangList.push({nama:n, hargaBeli:hb, hargaJual:hj, stok:s});
+  saveData(); renderBarang(); renderPilihBarang();
+  kirimSheet("Barang","add",{Nama:n,HargaBeli:hb,HargaJual:hj,Stok:s});
+  document.getElementById('namaBarang').value=''; document.getElementById('hargaBeli').value=''; document.getElementById('hargaJual').value=''; document.getElementById('stokBarang').value='';
+}
+function editBarang(i){
+  const b = barangList[i];
+  const nama = prompt("Edit Nama Barang:", b.nama); if(nama===null) return;
+  const hb = safeNum(prompt("Edit Harga Beli:", b.hargaBeli));
+  const hj = safeNum(prompt("Edit Harga Jual:", b.hargaJual));
+  const s = parseInt(prompt("Edit Stok:", b.stok));
+  if(isNaN(s) || s < 0) return alert("Stok tidak valid!");
+  barangList[i] = {nama,hargaBeli:hb,hargaJual:hj,stok:s};
+  saveData(); renderBarang(); renderPilihBarang();
+  kirimSheet("Barang","edit",{Index:i,Nama:nama,HargaBeli:hb,HargaJual:hj,Stok:s});
+}
+function hapusBarang(i){
+  if(confirm("Hapus barang ini?")){
+    const removed = barangList.splice(i,1)[0];
+    saveData(); renderBarang(); renderPilihBarang();
+    kirimSheet("Barang","delete",{Index:i,Nama:removed.nama});
+  }
+}
+
+// ===== Transaksi =====
+function tambahKeranjang(){
+  const idx = document.getElementById('pilihBarang').value;
+  const j = parseInt(document.getElementById('jumlahBeli').value);
+  if(idx==='') return alert('Pilih barang'); 
+  if(!j || j<=0) return alert('Jumlah salah');
+  const b = barangList[idx];
+  if(b.stok < j) return alert('Stok kurang'); 
+  b.stok -= j;
+  keranjang.push({nama:b.nama,jumlah:j,total:safeNum(b.hargaJual)*j,hargaBeli:b.hargaBeli,hargaJual:b.hargaJual});
+  renderKeranjang(); saveData(); document.getElementById('jumlahBeli').value='';
+}
+
+function renderKeranjang(){
+  const tbody = document.querySelector('#tabelKeranjang tbody'); tbody.innerHTML='';
+  let total=0;
+  keranjang.forEach((k,i)=>{
+    total+=safeNum(k.total);
+    tbody.innerHTML+=`<tr>
+      <td>${k.nama}</td><td>${k.jumlah}</td><td>${formatRupiah(k.total)}</td>
+      <td><button onclick="editKeranjang(${i})">Edit</button> <button onclick="hapusKeranjang(${i})">Hapus</button></td>
+    </tr>`;
+  });
+  document.getElementById('totalBayar').innerText=formatRupiah(total);
+  hitungKembalian();
+}
+
+function hitungKembalian(){
+  const total = keranjang.reduce((sum,k)=>sum+safeNum(k.total),0) || 0;
+  const bayar = safeNum(document.getElementById('bayar').value) || 0;
+  document.getElementById('kembalian').innerText = formatRupiah((bayar-total >= 0)? (bayar-total) : 0);
+}
+
+async function simpanTransaksi(){
+  if(keranjang.length === 0) return alert('Keranjang kosong!');
+  const total = keranjang.reduce((sum,k)=>sum+safeNum(k.total),0);
+  const bayar = safeNum(document.getElementById('bayar').value);
+  if(isNaN(bayar) || bayar<total) return alert('Uang kurang!');
+  const kembalian = bayar-total;
+  const tanggalBaru = new Date(); 
+  const tanggalStr = tanggalBaru.toLocaleDateString();
+  const bulan = getCurrentMonthLabel(tanggalBaru);
+  notaTerakhir = `TOKO TEMBAKAU 25\n------------------------\n${tanggalBaru.toLocaleString()}\nBarang:\n${keranjang.map(k=>`${k.nama} x${k.jumlah} = ${formatRupiah(k.total)}`).join('\n')}\n------------------------\nTotal: ${formatRupiah(total)}\nBayar: ${formatRupiah(bayar)}\nKembali: ${formatRupiah(kembalian)}\nTerima kasih!`;
+
+  // push riwayat (per item = 1 baris di sheet Transaksi)
+  const newRiwayat = { tanggal: tanggalStr, bulan: bulan, total: total, detail: keranjang.map(k=>({nama:k.nama,jumlah:k.jumlah,total:k.total,hargaBeli:k.hargaBeli,hargaJual:k.hargaJual})) };
+  riwayatList.push(newRiwayat);
+
+  // kirim setiap item ke sheet Transaksi
+  for(const k of keranjang){
+    kirimSheet("Transaksi","add",{Tanggal:tanggalStr,Kasir:currentUser||'',Nama:k.nama,Jumlah:k.jumlah,HargaBeli:k.hargaBeli,HargaJual:k.hargaJual,Total:k.total});
+  }
+
+  // update stok di sheet (kirim semua barang status sekarang)
+  barangList.forEach((b,i)=>{ kirimSheet("Barang","edit",{Index:i,Nama:b.nama,HargaBeli:b.hargaBeli,HargaJual:b.hargaJual,Stok:b.stok}); });
+
+  keranjang=[]; saveData(); renderKeranjang();
+  document.getElementById('bayar').value=''; document.getElementById('kembalian').innerText=formatRupiah(0);
+  // pastikan tombol cetak muncul dan dapat diklik
+  const btnCetak = document.getElementById('btnCetak');
+  btnCetak.classList.remove('hidden');
+  btnCetak.disabled = false;
+  alert("Transaksi tersimpan! Klik Cetak Nota.");
+}
+
+// keranjang edit/hapus (local only before simpan)
+function editKeranjang(i){
+  const item = keranjang[i];
+  const qty = parseInt(prompt(`Edit jumlah ${item.nama}:`, item.jumlah));
+  if(qty===null) return;
+  if(isNaN(qty) || qty<=0) return alert('Jumlah tidak valid');
+  // find barang and check stock difference
+  const bIdx = barangList.findIndex(b=>b.nama===item.nama);
+  if(bIdx !== -1){
+    const available = barangList[bIdx].stok + item.jumlah; // since item already deducted when added to keranjang
+    if(qty > available) return alert('Stok tidak cukup');
+    barangList[bIdx].stok = available - qty;
+    item.jumlah = qty;
+    item.total = safeNum(item.hargaJual) * qty;
+    saveData(); renderKeranjang(); renderBarang(); renderPilihBarang();
+  } else {
+    // if barang not exist, just update numbers
+    item.jumlah = qty;
+    item.total = safeNum(item.hargaJual) * qty;
+    saveData(); renderKeranjang();
+  }
+}
+function hapusKeranjang(i){
+  const it = keranjang.splice(i,1)[0];
+  // restore stok to barangList if exists
+  const bIdx = barangList.findIndex(b=>b.nama===it.nama);
+  if(bIdx !== -1){ barangList[bIdx].stok += it.jumlah; kirimSheet("Barang","edit",{Index:bIdx,Nama:barangList[bIdx].nama,HargaBeli:barangList[bIdx].hargaBeli,HargaJual:barangList[bIdx].hargaJual,Stok:barangList[bIdx].stok}); }
+  saveData(); renderKeranjang(); renderBarang(); renderPilihBarang();
+}
+
+// ===== Filter dropdown =====
+function filterDropdown(){
+  const input = document.getElementById("cariBarangTransaksi").value.toLowerCase();
+  const select = document.getElementById("pilihBarang"); 
+  const options = select.getElementsByTagName("option");
+  for(let i=0;i<options.length;i++){ 
+    const txt = options[i].textContent.toLowerCase(); 
+    options[i].style.display = (i===0 || txt.includes(input)) ? "" : "none"; 
+  }
+}
+
+// ===== Riwayat & Laporan =====
+function renderRiwayat(){
+  const tbody = document.querySelector('#tabelRiwayat tbody'); 
+  tbody.innerHTML='';
+  let totalKeseluruhan = 0;
+  riwayatList.forEach((r,rIndex)=>{
+    r.detail.forEach((d,dIndex)=>{
+      totalKeseluruhan += safeNum(d.total);
+      tbody.innerHTML+=`<tr>
+        <td>${r.tanggal}</td><td>${d.nama}</td><td>${d.jumlah}</td><td>${formatRupiah(d.total)}</td>
+        <td>
+          <button onclick="editRiwayat(${rIndex},${dIndex})">Edit</button>
+          <button onclick="hapusRiwayat(${rIndex},${dIndex})">Hapus</button>
+        </td>
+      </tr>`;
+    });
+  });
+  tbody.innerHTML += `<tr>
+    <td colspan="3" style="text-align:right;font-weight:bold;">Total Semua:</td>
+    <td colspan="2" style="font-weight:bold;">${formatRupiah(totalKeseluruhan)}</td>
+  </tr>`;
+}
+
+function populateMonthDropdown(){
+  const sel = document.getElementById('pilihBulanLaporan'); sel.innerHTML='';
+  [...new Set(riwayatList.map(r=>r.bulan))].forEach(b=>{
+    const opt = document.createElement('option'); opt.value=b; opt.textContent=b; sel.appendChild(opt);
+  });
+}
+
+// Laporan: read-only, tidak ada tombol edit/hapus
+function renderLaporan(selectedMonth){
+  const bulan = selectedMonth || document.getElementById('pilihBulanLaporan').value;
+  let html = `<table id="tabelLaporan">
+    <thead>
+      <tr>
+        <th>Tanggal</th>
+        <th>Nama Barang</th>
+        <th>Jumlah</th>
+        <th>Total</th>
+        <th>Keuntungan</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  let laporan = riwayatList.filter(r => r.bulan === bulan);
+  let totalBulan = 0;
+  let totalKeuntunganBulan = 0;
+
+  // buat object untuk menghitung pendapatan per tanggal
+  let pendapatanPerTanggal = {};
+
+  laporan.forEach((r)=>{
+    r.detail.forEach((d)=>{
+      const keuntungan = safeNum(d.hargaJual) - safeNum(d.hargaBeli);
+      const subtotalKeuntungan = keuntungan * d.jumlah;
+      totalBulan += safeNum(d.total);
+      totalKeuntunganBulan += subtotalKeuntungan;
+
+      // simpan pendapatan per tanggal
+      if(!pendapatanPerTanggal[r.tanggal]) pendapatanPerTanggal[r.tanggal] = 0;
+      pendapatanPerTanggal[r.tanggal] += safeNum(d.total);
+
+      html += `<tr>
+        <td>${r.tanggal}</td>
+        <td>${d.nama}</td>
+        <td>${d.jumlah}</td>
+        <td>${formatRupiah(d.total)}</td>
+        <td>${formatRupiah(subtotalKeuntungan)}</td>
+      </tr>`;
+    });
+  });
+
+  // tambahkan baris pendapatan per tanggal
+  for(const tgl in pendapatanPerTanggal){
+    html += `<tr style="background:#f0f0f0;font-weight:bold;">
+      <td colspan="3" style="text-align:right">Pendapatan ${tgl}:</td>
+      <td colspan="2">${formatRupiah(pendapatanPerTanggal[tgl])}</td>
+    </tr>`;
+  }
+
+  html += `<tr>
+    <td colspan="3" style="text-align:right;font-weight:bold;">Total Bulan:</td>
+    <td style="font-weight:bold;">${formatRupiah(totalBulan)}</td>
+    <td style="font-weight:bold;">${formatRupiah(totalKeuntunganBulan)}</td>
+  </tr>`;
+
+  html += `</tbody></table>`;
+  document.getElementById('isiLaporan').innerHTML = html;
+}
+
+// ===== Edit Riwayat (fixed stok logic & sync) =====
+async function editRiwayat(rIndex, dIndex){
+  const r = riwayatList[rIndex];
+  const item = r.detail[dIndex];
+
+  // 1) Nama (pre-filled)
+  const namaBaruInput = prompt("Nama barang (tulis persis atau biarkan sama):", item.nama);
+  if(namaBaruInput === null) return; // cancel
+
+  const namaBaru = namaBaruInput.trim() === '' ? item.nama : namaBaruInput.trim();
+
+  // 2) Cari harga jual & harga beli dari daftar barang
+  const barangIdxNew = barangList.findIndex(b => b.nama === namaBaru);
+  if(barangIdxNew === -1) {
+    return alert("Nama barang tidak ditemukan di daftar Barang. Edit dibatalkan. Jika ingin menambah barang baru, tambahkan di menu Barang terlebih dahulu.");
+  }
+
+  // 3) Qty
+  const qtyInput = prompt("Jumlah:", item.jumlah);
+  if(qtyInput === null) return;
+  const qtyBaru = parseInt(qtyInput);
+  if(isNaN(qtyBaru) || qtyBaru <= 0) return alert("Jumlah tidak valid!");
+
+  // 4) Hitung perubahan stok — FIXED logic:
+  const oldQty = safeNum(item.jumlah);
+  const newQty = qtyBaru;
+  const barangIdxOld = barangList.findIndex(b => b.nama === item.nama);
+
+  if(barangIdxOld === barangIdxNew){
+    // same item: only adjust by diff
+    const diff = newQty - oldQty; // positive => reduce more, negative => restore
+    if(diff > 0 && barangList[barangIdxNew].stok < diff){
+      return alert("Stok barang tidak cukup untuk perubahan ini!");
+    }
+    barangList[barangIdxNew].stok -= diff;
+  } else {
+    // different items: restore old, deduct new
+    if(barangIdxOld !== -1){
+      barangList[barangIdxOld].stok += oldQty;
+    }
+    if(barangList[barangIdxNew].stok < newQty){
+      return alert("Stok barang tidak cukup untuk perubahan ini!");
+    }
+    barangList[barangIdxNew].stok -= newQty;
+  }
+
+  // update item properties (harga dari HargaJual barang)
+  item.nama = namaBaru;
+  item.jumlah = newQty;
+  item.hargaJual = safeNum(barangList[barangIdxNew].hargaJual);
+  item.hargaBeli = safeNum(barangList[barangIdxNew].hargaBeli);
+  item.total = safeNum(item.hargaJual) * item.jumlah;
+  r.total = r.detail.reduce((s,d)=>s + safeNum(d.total), 0);
+
+  // sync ke sheet: edit Transaksi (menggunakan pola yang kamu pakai)
+  kirimSheet("Transaksi","edit",{
+  Tanggal: r.tanggal,
+  Kasir: currentUser, // tambahkan ini
+  Nama: item.nama,
+  Jumlah: item.jumlah,
+  HargaBeli: item.hargaBeli || 0,
+  HargaJual: item.hargaJual || 0,
+  Total: item.total
+});
+
+  // update stok pada sheet untuk barang yang terpengaruh (old & new)
+  if(barangIdxOld !== -1){
+    const bOld = barangList[barangIdxOld];
+    kirimSheet("Barang","edit",{Index:barangIdxOld,Nama:bOld.nama,HargaBeli:bOld.hargaBeli,HargaJual:bOld.hargaJual,Stok:bOld.stok});
+  }
+  const bNew = barangList[barangIdxNew];
+  kirimSheet("Barang","edit",{Index:barangIdxNew,Nama:bNew.nama,HargaBeli:bNew.hargaBeli,HargaJual:bNew.hargaJual,Stok:bNew.stok});
+
+  saveData();
+  renderRiwayat();
+  renderLaporan();
+  renderBarang();
+  renderPilihBarang();
+}
+
+// ===== Hapus Riwayat (dengan sinkron ke sheet) =====
+function hapusRiwayat(rIndex, dIndex){
+  const r = riwayatList[rIndex];
+  const item = r.detail[dIndex];
+  if(!confirm("Yakin hapus item ini?")) return;
+
+  // restore stok lokal
+  const barangIdx = barangList.findIndex(b => b.nama === item.nama);
+  if(barangIdx !== -1){
+    barangList[barangIdx].stok += safeNum(item.jumlah);
+    // update stok di sheet
+    kirimSheet("Barang","edit",{Index:barangIdx,Nama:barangList[barangIdx].nama,HargaBeli:barangList[barangIdx].hargaBeli,HargaJual:barangList[barangIdx].hargaJual,Stok:barangList[barangIdx].stok});
+  }
+
+  // hapus dari sheet (pakai pola Tanggal + Nama)
+  kirimSheet("Transaksi","delete",{Tanggal: r.tanggal, Nama: item.nama});
+
+  // hapus dari riwayat lokal
+  r.detail.splice(dIndex,1);
+  if(r.detail.length === 0) riwayatList.splice(rIndex,1);
+
+  saveData();
+  renderRiwayat();
+  renderLaporan();
+  renderBarang();
+  renderPilihBarang();
+}
+
+// ===== Cetak / Report =====
+function cetakNota(){
+  // simple nota, tanpa nama toko/phone extras per request
+  const w = window.open('','_blank','width=400,height=600');
+  w.document.write(`<pre style='font-family:monospace;'>${notaTerakhir}</pre>`);
+  w.document.close(); w.focus();
+  // try print, but some browsers block automatic print; still button becomes clickable
+  try { w.print(); } catch(e){ console.warn('print blocked', e); }
+}
+
+function cetakRiwayat(){
+  const w = window.open('','_blank','width=600,height=800');
+  let content = "RIWAYAT TRANSAKSI\n------------------------\n";
+  let totalAll = 0;
+  riwayatList.forEach(r=>{
+    r.detail.forEach(d=>{
+      totalAll += safeNum(d.total);
+      content += `${r.tanggal} | ${d.nama} x${d.jumlah} = ${formatRupiah(d.total)}\n`;
+    });
+  });
+  content += `------------------------\nTotal Keseluruhan: ${formatRupiah(totalAll)}`;
+  w.document.write(`<pre style='font-family:monospace;'>${content}</pre>`);
+  w.document.close(); w.focus(); w.print();
+}
+function cetakLaporanBulanIni(){
+  const bulan = document.getElementById('pilihBulanLaporan').value;
+  const w = window.open('','_blank','width=600,height=800');
+  let content = `LAPORAN BULAN ${bulan}\n------------------------\n`;
+  let totalBulan = 0;
+  riwayatList.filter(r=>r.bulan===bulan).forEach(r=>{
+    r.detail.forEach(d=>{
+      totalBulan += safeNum(d.total);
+      content += `${r.tanggal} | ${d.nama} x${d.jumlah} = ${formatRupiah(d.total)}\n`;
+    });
+  });
+  content += `------------------------\nTotal Bulan: ${formatRupiah(totalBulan)}`;
+  w.document.write(`<pre style='font-family:monospace;'>${content}</pre>`);
+  w.document.close(); w.focus(); w.print();
+}
+
+// ===== Utility & Load =====
+function getCurrentMonthLabel(date=new Date()){ return date.toLocaleString('id-ID',{month:'long',year:'numeric'}); }
+
+function archiveIfNeeded(){
+  const storedActive = localStorage.getItem('activeMonth'); 
+  const nowLabel = getCurrentMonthLabel();
+  if(!storedActive){ localStorage.setItem('activeMonth',nowLabel); return; }
+  if(storedActive!==nowLabel){
+    const oldRiwayat = JSON.parse(localStorage.getItem('riwayatList')) || [];
+    if(oldRiwayat.length > 0){
+        const archiveKey = 'arsip_' + storedActive;
+        const existing = JSON.parse(localStorage.getItem(archiveKey)) || [];
+        localStorage.setItem(archiveKey, JSON.stringify(existing.concat(oldRiwayat)));
+    }
+    riwayatList = [];
+    localStorage.setItem('riwayatList', JSON.stringify(riwayatList));
+    localStorage.setItem('activeMonth', nowLabel);
+  }
+}
+
+async function loadFromSheet(callback) {
+  const statusEl = document.getElementById('statusSync');
+  if (statusEl) statusEl.textContent = "⏳ Memuat data dari Google Sheet...";
+
+  function formatTanggal(sheetDate){
+    if(!sheetDate) return '';
+    const d = new Date(sheetDate);
+    if(isNaN(d.getTime())) return sheetDate;
+    const day = String(d.getDate()).padStart(2,'0');
+    const month = String(d.getMonth()+1).padStart(2,'0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+
+  try {
+    
+    // ===== BARANG =====
+    let resBarang = await fetch(SHEET_URL + "?sheet=Barang&action=get").then(r => r.text());
+    try { resBarang = JSON.parse(resBarang); } catch(e){ resBarang = []; }
+
+    if (Array.isArray(resBarang)) {
+      barangList = resBarang.map(b => ({
+        nama: b.Nama,
+        hargaBeli: safeNum(b.HargaBeli),
+        hargaJual: safeNum(b.HargaJual),
+        stok: parseInt(b.Stok) || 0
+      }));
+    } else { barangList = []; }
+
+    // ===== REJECT =====
+    let resReject = await fetch(SHEET_URL + "?sheet=Reject&action=get").then(r => r.text());
+    try { resReject = JSON.parse(resReject); } catch(e){ resReject = []; }
+
+    if (Array.isArray(resReject)) {
+      rejectList = resReject.map(r => ({
+        tanggal: formatTanggal(r.Tanggal),
+        nama: r.NamaBarang,
+        harga: safeNum(r.Harga),
+        jumlah: parseInt(r.JumlahRusak) || 0,
+        total: safeNum(r.TotalKerugian)
+      }));
+    } else { rejectList = []; }
+
+    // ===== TRANSAKSI (RIWAYAT) =====
+    let resRiwayat = await fetch(SHEET_URL + "?sheet=Transaksi&action=get").then(r => r.text());
+    try { resRiwayat = JSON.parse(resRiwayat); } catch(e){ resRiwayat = []; }
+
+    if (Array.isArray(resRiwayat)) {
+      riwayatList = resRiwayat.map(r => ({
+        tanggal: formatTanggal(r.Tanggal),
+        bulan: getCurrentMonthLabel(new Date(r.Tanggal || new Date())),
+        total: safeNum(r.Total),
+        detail: [{
+          nama: r.Nama,
+          jumlah: parseInt(r.Jumlah) || 0,
+          total: safeNum(r.Total),
+          hargaBeli: safeNum(r.HargaBeli),
+          hargaJual: safeNum(r.HargaJual)
+        }]
+      }));
+    } else { riwayatList = []; }
+
+    // ===== SIMPAN DAN RENDER =====
+    saveData();
+    renderBarang();
+    renderReject(); // Tambahkan ini supaya tabel reject tampil
+    renderPilihBarang();
+    renderRiwayat();
+
+    if (statusEl) statusEl.textContent = "✅ Data berhasil diperbarui dari Sheet.";
+    if (callback) callback();
+  } catch(err) {
+    console.error("⚠️ Gagal load data dari Sheet:", err);
+    if (statusEl) statusEl.textContent = "❌ Gagal memuat data dari Sheet.";
+  }
+}
+// ===== Window onload =====
+window.onload = async function(){
+  archiveIfNeeded();
+
+  try {
+    if (!localStorage.getItem('barangList') || !localStorage.getItem('riwayatList')) {
+      console.log("💾 Cache kosong, memuat dari Google Sheet...");
+      await loadFromSheet();
+    } else {
+      barangList = JSON.parse(localStorage.getItem('barangList')) || [];
+      riwayatList = JSON.parse(localStorage.getItem('riwayatList')) || [];
+      rejectList = JSON.parse(localStorage.getItem('rejectList')) || [];
+      renderBarang();
+      renderPilihBarang();
+      renderRiwayat();
+      renderReject();
+      loadFromSheet();
+    }
+  } catch (err) { console.warn("⚠️ Gagal memuat data, gunakan cache lama jika ada."); }
+
+  if(localStorage.getItem('loggedInUser')){
+    currentUser = localStorage.getItem('loggedInUser');
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('appContent').classList.remove('hidden');
+  }
+};
+
+// ===== Barang Reject =====
+let dataReject = [];
+
+function renderReject(){
+  const tbody = document.querySelector('#tabelReject tbody');
+  if(!tbody) return;
+  tbody.innerHTML = '';
+
+  // Gabungkan data dari Sheet + local
+  const allReject = [...rejectList, ...dataReject];
+  allReject.forEach(r=>{
+    const tanggal = r.Tanggal || r.tanggal || '';
+    const nama = r.NamaBarang || r.nama || '';
+    const harga = r.Harga || r.harga || 0;
+    const jumlah = r.JumlahRusak || r.jumlah || 0;
+    const total = r.TotalKerugian || r.total || 0;
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${tanggal}</td>
+        <td>${nama}</td>
+        <td>${formatRupiah(harga)}</td>
+        <td>${jumlah}</td>
+        <td>${formatRupiah(total)}</td>
+      </tr>
+    `;
+  });
+}
+
+function tambahReject(){
+  const select = document.getElementById('pilihBarangReject');
+  const jumlah = parseInt(document.getElementById('jumlahReject').value);
+  const idx = select.value;
+  if(idx === '') return alert('Pilih barang dulu!');
+  if(!jumlah || jumlah <= 0) return alert('Jumlah rusak tidak valid!');
+
+  const b = barangList[idx];
+  if(b.stok < jumlah) return alert('Stok tidak cukup untuk dikurangi!');
+
+  // kurangi stok utama
+  b.stok -= jumlah;
+
+  // catat kerugian berdasarkan harga beli
+  const kerugian = b.hargaBeli * jumlah;
+  const tanggal = new Date().toLocaleDateString('id-ID');
+
+  const item = {
+    Tanggal: tanggal,
+    NamaBarang: b.nama,
+    Harga: b.hargaBeli,
+    JumlahRusak: jumlah,
+    TotalKerugian: kerugian
+  };
+
+  dataReject.push(item);
+  saveData();
+  renderReject();
+  renderBarang();
+  renderPilihBarang();
+
+  // kirim update stok ke sheet Barang
+  kirimSheet("Barang", "edit", {
+    Index: idx,
+    Nama: b.nama,
+    HargaBeli: b.hargaBeli,
+    HargaJual: b.hargaJual,
+    Stok: b.stok
+  });
+
+  document.getElementById('jumlahReject').value = '';
+}
+
+async function simpanReject(){
+  if(dataReject.length === 0) return alert("Belum ada data reject untuk disimpan.");
+
+  try {
+    for (const r of dataReject) {
+      await fetch(SHEET_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          sheet: "Reject",
+          action: "add",
+          Tanggal: r.Tanggal,
+          NamaBarang: r.NamaBarang,
+          Harga: r.Harga,
+          JumlahRusak: r.JumlahRusak,
+          TotalKerugian: r.TotalKerugian
+        })
+      });
+    }
+    alert("✅ Data Barang Reject berhasil disimpan ke Google Sheet");
+
+    // Masukkan ke rejectList supaya tampil permanen
+    rejectList = rejectList.concat(dataReject);
+    dataReject = [];
+    saveData();
+    renderReject();
+  } catch (err) {
+    alert("❌ Gagal menyimpan Reject: " + err.message);
+  }
+}
+
+// ===== Page Handling =====
+function showPage(page){
+  document.querySelectorAll('.sidebar button').forEach(btn=>btn.classList.remove('active'));
+  const btn = document.querySelector(`.sidebar button[onclick="showPage('${page}')"]`);
+  if(btn) btn.classList.add('active');
+  document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden'));
+  document.getElementById(page)?.classList.remove('hidden');
+
+  if(page==='barang') renderBarang();
+  if(page==='transaksi') renderPilihBarang();
+  if(page==='riwayat') renderRiwayat();
+  if(page==='laporan'){ populateMonthDropdown(); renderLaporan(); }
+  if(page==='reject'){
+    const sel = document.getElementById('pilihBarangReject');
+    sel.innerHTML = '<option value="">Pilih Barang</option>';
+    barangList.forEach((b,i)=> sel.innerHTML += `<option value="${i}">${b.nama}</option>`);
+    renderReject();
+  }
+}
+</script>
+</body>
+</html>
